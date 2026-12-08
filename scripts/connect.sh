@@ -9,7 +9,8 @@
 #                        fits the cap) → `link --start` (prints the code,
 #                        opens the browser, saves the pending link) → exit 0
 #   connect.sh --finish  phase 2: `link --finish --timeout 420` → `install`
-#                        → `selftest` → the success lines
+#                        → `selftest` → the success lines (a successful
+#                        link clears an old `pause`; selftest exit 7 = paused)
 #
 # Layout (ruling R1): the package is extracted to ~/.wonderkit/versions/<v>/
 # (a space-free path — the runner refuses paths with spaces) and
@@ -34,8 +35,8 @@ set -u
 set -o pipefail
 
 # ---- release constants (rewritten by scripts/bump-runner.sh at release) ----
-RUNNER_VERSION="0.1.7"
-RUNNER_SHA256_ARM64="fde1b0d8a6cbd580dc0d9038a3fc131a7376a6c167c15ff0b899b40ad9a06c8a"
+RUNNER_VERSION="0.1.8"
+RUNNER_SHA256_ARM64="af09e7f1d1d55ab737793869efc7cf769819b656c4a167b0cd0a1821d42e02e7"
 RUNNER_SHA256_X64="REPLACE_AT_RELEASE"
 # ---- end release constants --------------------------------------------------
 
@@ -185,6 +186,12 @@ if [[ "$MODE" == "finish" ]]; then
     5)
       say "$LINKED_LINE" "$INSTALLED_LINE"
       fail 5 "The builder is installed but isn't online yet: $(last_line "$ERR")" "Give it a minute, then run /wonderkit:connect again. If it keeps happening, look at runner.log in ~/Library/Application Support/Wonderkit." ;;
+    7)
+      # The pause marker is there (`wonderkit-runner pause`), so the builder
+      # will not come online however long anyone waits. A fresh link clears a
+      # pause, so this is one made since; say what it is and how to undo it.
+      say "$LINKED_LINE" "$INSTALLED_LINE"
+      fail 7 "This Mac is paused — run \`~/.wonderkit/runner/bin/wonderkit-runner resume\` to start building again." ;;
     6)
       say "$LINKED_LINE" "$INSTALLED_LINE"
       fail 6 "Sign-in to Wonderkit was rejected — this Mac's link is no longer valid. Run /wonderkit:connect again." ;;

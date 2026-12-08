@@ -131,6 +131,7 @@ case "$1" in
     [[ "${WK_STUB_SELFTEST_EXIT:-0}" == 0 ]] && printf 'Linked to %b; the runner is online.\n' "$fam"
     [[ "${WK_STUB_SELFTEST_EXIT:-0}" == 5 ]] && echo "the runner is not online after 60 s. Is it installed and running? See runner.log in the runner home." >&2
     [[ "${WK_STUB_SELFTEST_EXIT:-0}" == 6 ]] && echo "the runner token was rejected (401); run link again" >&2
+    [[ "${WK_STUB_SELFTEST_EXIT:-0}" == 7 ]] && echo "This Mac is paused — run \`wonderkit-runner resume\` to start building again." >&2
     exit "${WK_STUB_SELFTEST_EXIT:-0}" ;;
   *) echo "stub: unknown subcommand $1" >&2; exit 2 ;;
 esac
@@ -311,6 +312,17 @@ for spec in "LINK_FINISH:4:Wonderkit isn't accepting new computers right now" "I
   assert_not_contains "$OUT" "Builder is online" "$var: no online line"
   if [[ $var == INSTALL ]]; then assert_not_contains "$(stub_log "$H")" "selftest" "selftest never ran after a failed install"; fi
 done
+# I1: selftest found the pause marker (paused between link and selftest — a
+# fresh link clears it): the parent is told it is PAUSED and how to resume,
+# with the full path, never "isn't online yet — give it a minute".
+rm -f "$H/stub.log"
+OUT=$(env WK_STUB_SELFTEST_EXIT=7 WK_CONNECT_HOME_ROOT="$H" WK_CONNECT_BASE_URL="$BASE_URL" WK_STUB_LOG="$H/stub.log" WK_STUB_DOCTOR_JSON="$STUB_DOCTOR_OK" bash "$CONNECT" --finish 2>&1); CODE=$?
+assert_eq 7 "$CODE" "paused exit 7"
+assert_contains "$OUT" "This Mac is paused — run \`~/.wonderkit/runner/bin/wonderkit-runner resume\` to start building again." "paused line with the resume command"
+assert_contains "$OUT" "✓ Installed the Wonderkit builder" "paused: linked + installed lines still shown"
+assert_not_contains "$OUT" "isn't online yet" "paused: not reported as not-online"
+assert_not_contains "$OUT" "All set" "paused: no all-set"
+assert_not_contains "$OUT" "Builder is online" "paused: no online line"
 # --finish without phase 1 first: a plain line, exit non-zero, nothing run.
 H="$TMP/h6c"
 run_connect "$H" --finish
